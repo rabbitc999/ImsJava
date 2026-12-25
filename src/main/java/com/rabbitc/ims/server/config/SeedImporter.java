@@ -4,6 +4,7 @@ import com.rabbitc.ims.core.model.ModelCatalog;
 import com.rabbitc.ims.core.service.SchemaInitializer;
 import com.rabbitc.ims.db.dialect.Dialect;
 import com.rabbitc.ims.db.dialect.DialectManager;
+import com.rabbitc.ims.db.dialect.MySqlPolicy;
 import com.rabbitc.ims.db.dialect.SqlDialect;
 
 import java.nio.charset.StandardCharsets;
@@ -96,17 +97,24 @@ public final class SeedImporter {
         Dialect dialect = detected != null
                 ? Dialect.valueOf(detected.name())
                 : Dialect.valueOf(config.dialect().toUpperCase(Locale.ROOT));
+        MySqlPolicy.setIndexKeyLimit(config.database().mysqlIndexKeyLimit());
+        MySqlPolicy.setTxMode(config.database().mysqlTxMode());
         SqlDialect sql = DialectManager.implFor(dialect);
         System.out.println("[导入] 目标数据库：" + redactUrl(url));
         System.out.println("[导入] 种子数据文件：" + file);
         System.out.println("[导入] 预计耗时：纯导入通常 2～10 秒");
 
         try (Connection connection = DriverManager.getConnection(jdbc.url(), jdbc.user(), jdbc.password())) {
-            connection.setAutoCommit(false);
             // ---- 段落：清空业务表并重建结构与初始管理员 ----
+            // MySQL 的建表与加列语句会隐式提交并持有元数据锁，逐条自动提交以尽快释放锁。
+            connection.setAutoCommit(dialect == Dialect.MYSQL);
             clearTables(connection, sql);
             SchemaInitializer.initialize(connection, dialect);
-            connection.commit();
+            if (dialect != Dialect.MYSQL) {
+                connection.commit();
+            } else {
+                connection.setAutoCommit(false);
+            }
             System.out.println("[导入] 表结构、初始管理员与内置权限已就绪");
 
             // ---- 段落：单遍解析种子脚本并分批写入 ----
@@ -118,7 +126,7 @@ public final class SeedImporter {
                 if (!line.startsWith("INSERT INTO ")) {
                     continue;
                 }
-                writeInsert(connection, sql, line);
+                writeInsert(connection, sql, dialect, line);
                 written++;
                 batch++;
                 if (batch >= BATCH_ROWS) {
@@ -171,10 +179,11 @@ public final class SeedImporter {
      *
      * @param connection 数据库连接
      * @param sql 当前方言实现
+     * @param dialect 当前数据库方言
      * @param line 单条 INSERT 语句
      * @throws SQLException 写入失败时抛出
      */
-    private static void writeInsert(Connection connection, SqlDialect sql, String line)
+    private static void writeInsert(Connection connection, SqlDialect sql, Dialect dialect, String line)
             throws SQLException {
         // ---- 定位列清单与值清单 ----
         int open = line.indexOf('(', "INSERT INTO ".length());
@@ -214,14 +223,47 @@ public final class SeedImporter {
         // ---- 绑定参数并执行写入 ----
         try (PreparedStatement ps = connection.prepareStatement(ddl.toString())) {
             for (int i = 0; i < values.size(); i++) {
-                String value = values.get(i);
-                if ("NULL".equals(value)) {
-                    ps.setNull(i + 1, java.sql.Types.VARCHAR);
-                } else {
-                    ps.setString(i + 1, value);
-                }
+                bindValue(ps, i + 1, values.get(i),
+                        meta.fieldByColumn(columns.get(i)), dialect);
             }
             ps.executeUpdate();
+        }
+    }
+
+    /**
+     * 按元数据字段类型与方言绑定种子字面量，避免文本布尔值在严格模式下写入整数列失败。
+     *
+     * <p>MySQL 使用 {@code TINYINT(1)} 承载布尔值，需绑定 {@code 1/0}；
+     * PostgreSQL 与 SQLite 用驱动布尔或数值参数，数值与日期时间按元数据对应类型绑定。
+     *
+     * @param ps 预编译插入语句
+     * @param index 从 1 开始的参数序号
+     * @param value 已去除外层引号的字面量，{@code NULL} 表示空值
+     * @param field 目标列的元数据定义
+     * @param dialect 当前数据库方言
+     * @throws SQLException 参数绑定失败时抛出
+     */
+    static void bindValue(PreparedStatement ps, int index, String value,
+                          com.rabbitc.ims.common.meta.FieldDef field,
+                          Dialect dialect) throws SQLException {
+        if ("NULL".equals(value)) {
+            ps.setNull(index, java.sql.Types.VARCHAR);
+            return;
+        }
+        var rust = field == null ? com.rabbitc.ims.common.meta.RustType.STR : field.rust;
+        switch (rust) {
+            case BOOL -> {
+                boolean flag = "true".equalsIgnoreCase(value) || "1".equals(value);
+                if (dialect == Dialect.MYSQL) {
+                    ps.setInt(index, flag ? 1 : 0);
+                } else {
+                    ps.setBoolean(index, flag);
+                }
+            }
+            case INT -> ps.setInt(index, Integer.parseInt(value));
+            case LONG -> ps.setLong(index, Long.parseLong(value));
+            case DECIMAL -> ps.setBigDecimal(index, new java.math.BigDecimal(value));
+            default -> ps.setString(index, value);
         }
     }
 

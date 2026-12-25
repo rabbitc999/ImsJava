@@ -37,6 +37,7 @@ npm --prefix web run typecheck
 10. 新增语言包键时 `i18n/zh_cn.toml` 与 `i18n/en_us.toml` 必须保持键集合完全一致，否则语言包一致性测试会失败。
 11. 种子导入是一次性操作，不进入 `config.toml`。演示种子文件位于 `seeds/dissertation_seed.sql`，已做匿名化处理；清空业务表与写入演示数据只能由 `seed.sh` / `seed.ps1` 显式触发，运行前应先停止服务避免并发写入。
 12. 缓存与事件通道通过 `com.rabbitc.ims.infra` 抽象接入，外部服务不可用时必须回退内存实现且不影响主流程；状态接口只输出中文健康说明与后端名称，不输出连接串与凭据。
+13. MySQL 采用专属结构策略，由 `db/dialect/MySqlPolicy.java` 与 `core/service/IntegrityGuard.java` 统一执行：不建外键、不使用枚举列、触发器与级联删除，建表与映射语句经结构白名单与 InnoDB 键长预算校验；文本列按 utf8mb4 每字符 4 字节估算、二级索引叠加隐式追加的主键字节，超限由 `mysql_index_key_limit` 控制。关联完整性改由写入前目标存在校验与删除前反向引用校验承担，提示沿用原有业务口径。事务默认严格短事务并在超过 500 毫秒时记录内部告警，结构初始化阶段自动提交以尽快释放元数据锁；`autocommit_first` 仅在锁竞争敏感时显式启用。
 
 ## 3. 数据与端口
 

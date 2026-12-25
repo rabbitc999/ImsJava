@@ -2,6 +2,7 @@ package com.rabbitc.ims.server.config;
 
 import com.rabbitc.ims.core.model.ModelCatalog;
 import com.rabbitc.ims.db.dialect.Dialect;
+import com.rabbitc.ims.db.dialect.MySqlPolicy;
 import com.rabbitc.ims.db.query.ModelRegistry;
 import com.rabbitc.ims.security.TokenService;
 import com.zaxxer.hikari.HikariConfig;
@@ -40,6 +41,9 @@ public class AppBeans {
         AppConfig.Dialect detected = config.detectDialectFromUrl();
         AppConfig.Dialect parsed = detected != null
                 ? detected : AppConfig.Dialect.fromName(config.dialect());
+        // ---- 段落：初始化 MySQL 专属策略（键长上限与事务模式） ----
+        MySqlPolicy.setIndexKeyLimit(config.database().mysqlIndexKeyLimit());
+        MySqlPolicy.setTxMode(config.database().mysqlTxMode());
         return parsed == null ? Dialect.POSTGRES : Dialect.valueOf(parsed.name());
     }
 

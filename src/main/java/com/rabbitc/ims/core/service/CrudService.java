@@ -130,6 +130,10 @@ public class CrudService {
         if (data.get(meta.idField().name) == null) {
             data.put(meta.idField().name, Redact.uuidV4());
         }
+        // ---- MySQL 无外键时先做应用层关联存在性校验 ----
+        if (IntegrityGuard.needsAppIntegrity(db.dialect())) {
+            IntegrityGuard.ensureAssociationsExist(db, meta, data, registry);
+        }
         db.insert(meta, data);
         Map<String, Object> row = db.requireRow(meta, String.valueOf(data.get(meta.idField().name)));
         audit(user, "CREATE", meta, String.valueOf(data.get(meta.idField().name)));
@@ -151,6 +155,10 @@ public class CrudService {
         Map<String, Object> existing = db.requireRow(meta, id);
         checkVisibleRow(user, meta, existing);
         Map<String, Object> data = validateAndConvert(meta, body, false);
+        // ---- MySQL 无外键时先做应用层关联存在性校验 ----
+        if (IntegrityGuard.needsAppIntegrity(db.dialect())) {
+            IntegrityGuard.ensureAssociationsExist(db, meta, data, registry);
+        }
         db.update(meta, id, data);
         Map<String, Object> row = db.requireRow(meta, id);
         audit(user, "UPDATE", meta, id);
@@ -169,6 +177,10 @@ public class CrudService {
         ModelMeta meta = requireDelete(user, key);
         Map<String, Object> row = db.requireRow(meta, id);
         checkVisibleRow(user, meta, row);
+        // ---- MySQL 无外键与级联删除时先校验反向引用 ----
+        if (IntegrityGuard.needsAppIntegrity(db.dialect())) {
+            IntegrityGuard.ensureNoIncomingReferences(db, meta, id, registry);
+        }
         db.delete(meta, id);
         audit(user, "DELETE", meta, id);
     }

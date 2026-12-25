@@ -5,6 +5,7 @@ import com.rabbitc.ims.common.meta.ModelMeta;
 import com.rabbitc.ims.core.model.ModelCatalog;
 import com.rabbitc.ims.db.dialect.Dialect;
 import com.rabbitc.ims.db.dialect.DialectManager;
+import com.rabbitc.ims.db.dialect.MySqlPolicy;
 import com.rabbitc.ims.db.dialect.SqlDialect;
 import com.rabbitc.ims.security.PasswordHash;
 
@@ -118,8 +119,13 @@ public final class SchemaInitializer {
                     .append(sql.columnType(field.rust, field));
         }
         ddl.append(')');
+        String statement = ddl.toString();
+        // ---- MySQL 结构白名单与索引键长预算校验 ----
+        if (sql.kind() == Dialect.MYSQL) {
+            MySqlPolicy.checkSql(statement, null);
+        }
         try (Statement st = connection.createStatement()) {
-            st.execute(ddl.toString());
+            st.execute(statement);
         }
     }
 

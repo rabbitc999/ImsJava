@@ -200,6 +200,8 @@ public record AppConfig(
      * @param maxConnections     连接池最大连接数
      * @param connectTimeoutSecs 连接超时秒数
      * @param sslMode            连接加密策略
+     * @param mysqlTxMode        MySQL 事务模式
+     * @param mysqlIndexKeyLimit MySQL 单索引键长上限（字节）
      */
     public record DatabaseConfig(
             /** 数据库方言标识。 */
@@ -211,14 +213,20 @@ public record AppConfig(
             /** 建立连接的超时秒数。 */
             long connectTimeoutSecs,
             /** 连接加密策略。 */
-            String sslMode
+            String sslMode,
+            /** MySQL 事务模式：strict 严格短事务或 autocommit_first 自动提交优先。 */
+            String mysqlTxMode,
+            /** MySQL 单索引键长上限（字节），默认 3072。 */
+            int mysqlIndexKeyLimit
     ) {
         /** 返回不含连接串与凭据的方言及超时摘要。 */
         @Override
         public String toString() {
             return "DatabaseConfig[dialect=" + AppConfig.normalizedDialectName(dialect)
                     + ", maxConnections=" + maxConnections
-                    + ", connectTimeoutSecs=" + connectTimeoutSecs + "]";
+                    + ", connectTimeoutSecs=" + connectTimeoutSecs
+                    + ", mysqlTxMode=" + mysqlTxMode
+                    + ", mysqlIndexKeyLimit=" + mysqlIndexKeyLimit + "]";
         }
     }
 
@@ -428,7 +436,7 @@ public record AppConfig(
                         true, true, true, "web/dist", "web/teacher/dist", "web/student/dist",
                         false, "all"),
                 new DatabaseConfig("postgres", "postgres://postgres:123456@127.0.0.1:5432/ims_rust",
-                        10, 10, "prefer"),
+                        10, 10, "prefer", "strict", 3072),
                 new RedisConfig(false, "redis://127.0.0.1:6379/0", "ims:", 300, 3),
                 new RabbitMqConfig(false, "amqp://guest:guest@127.0.0.1:5672/%2f",
                         "ims.events", "topic", "ims.events.worker", 16, true),
@@ -570,7 +578,9 @@ public record AppConfig(
         DatabaseConfig newDatabase = new DatabaseConfig(
                 database.dialect(),
                 envString(env, "DATABASE_URL").orElse(database.url()),
-                database.maxConnections(), database.connectTimeoutSecs(), database.sslMode()
+                database.maxConnections(), database.connectTimeoutSecs(), database.sslMode(),
+                envString(env, "IMS_MYSQL_TX_MODE").orElse(database.mysqlTxMode()),
+                database.mysqlIndexKeyLimit()
         );
         AuthConfig newAuth = new AuthConfig(
                 envString(env, "IMS_SECRET").orElse(auth.secret()),
@@ -665,7 +675,9 @@ public record AppConfig(
                 str(d, "url", dd.url()),
                 integer(d, "max_connections", dd.maxConnections()),
                 longValue(d, "connect_timeout_secs", dd.connectTimeoutSecs()),
-                str(d, "ssl_mode", dd.sslMode())
+                str(d, "ssl_mode", dd.sslMode()),
+                str(d, "mysql_tx_mode", dd.mysqlTxMode()),
+                integer(d, "mysql_index_key_limit", dd.mysqlIndexKeyLimit())
         );
         RedisConfig redisCfg = new RedisConfig(
                 bool(r, "enabled", dr.enabled()),

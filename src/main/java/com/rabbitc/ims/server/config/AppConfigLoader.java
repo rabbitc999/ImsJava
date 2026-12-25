@@ -74,6 +74,17 @@ public class AppConfigLoader {
         if (!config.isDialectUrlConsistent()) {
             LOG.warn("配置提示：数据库方言与连接地址协议不一致，将按连接地址协议装配");
         }
+        // ---- 段落：MySQL 专属配置提示，非法值由策略回退到默认值 ----
+        String txMode = config.database().mysqlTxMode();
+        if (txMode != null && !txMode.isBlank()
+                && !"strict".equalsIgnoreCase(txMode.trim())
+                && !"autocommit_first".equalsIgnoreCase(txMode.trim())) {
+            LOG.warn("配置提示：MySQL 事务模式不支持「{}」，已回退到 strict", txMode);
+        }
+        int keyLimit = config.database().mysqlIndexKeyLimit();
+        if (keyLimit < 256 || keyLimit > com.rabbitc.ims.db.dialect.MySqlPolicy.MYSQL_MAX_INDEX_KEY_BYTES) {
+            LOG.warn("配置提示：MySQL 索引键长上限超出 256 到 3072 字节，已回退到 3072 字节");
+        }
         return config;
     }
 
