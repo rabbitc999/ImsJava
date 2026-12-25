@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  SQLite 通用 Mapper：双引号标识符、? 位置占位符、
+  LIMIT/OFFSET（仅偏移时补 LIMIT -1）与
+  ON CONFLICT ... DO UPDATE SET col = excluded.col 冲突更新（需 SQLite 3.24+）。
+  安全约束：所有 ${...} 标识符均由 Query 基于 ModelMeta 白名单校验并经
+  SqliteDialectImpl.quote 转义生成；业务值、分页值一律 #{...} 参数绑定。
+  调用方必须传入 Query.toSelectParams/insertParams/updateParams/idParams/upsertParams 生成的 Map，
+  禁止把用户原始字符串直接放入 ${...} 字段。
+-->
+<mapper namespace="com.rabbitc.ims.db.mapper.SqliteGenericMapper">
+
+    <sql id="whereConditions">
+        <if test="whereClauses != null and whereClauses.size() > 0">
+            WHERE
+            <foreach collection="whereClauses" item="wc" separator=" AND ">
+                <choose>
+                    <when test="wc.operator == 'IS_NULL'">${wc.column} IS NULL</when>
+                    <when test="wc.operator == 'IS_NOT_NULL'">${wc.column} IS NOT NULL</when>
+                    <when test="wc.operator == 'LIKE' or wc.operator == 'STARTS_WITH' or wc.operator == 'ENDS_WITH'">LOWER(${wc.column}) LIKE LOWER(#{wc.value})</when>
+                    <when test="wc.operator == 'NOT_LIKE'">LOWER(${wc.column}) NOT LIKE LOWER(#{wc.value})</when>
+                    <when test="wc.operator == 'IN'">${wc.column} IN (<foreach collection="wc.values" item="v" separator=", ">#{v}</foreach>)</when>
+                    <when test="wc.operator == 'NOT_IN'">${wc.column} NOT IN (<foreach collection="wc.values" item="v" separator=", ">#{v}</foreach>)</when>
+                    <otherwise>${wc.column} ${wc.symbol} #{wc.value}</otherwise>
+                </choose>
+            </foreach>
+        </if>
+    </sql>
+
+    <sql id="pageClause">
+        <if test="limit != null"> LIMIT #{limit}</if>
+        <if test="limit == null and offset != null"> LIMIT -1</if>
+        <if test="offset != null"> OFFSET #{offset}</if>
+    </sql>
+
+    <sql id="upsertClause">
+        <if test="conflictColumns != null and conflictColumns != ''">
+            ON CONFLICT (${conflictColumns})
+            <choose>
+                <when test="updateColumns != null and updateColumns.size() > 0">
+                    DO UPDATE SET
+                    <foreach collection="updateColumns" item="col" separator=", ">${col} = excluded.${col}</foreach>
+                </when>
+                <otherwise>DO NOTHING</otherwise>
+            </choose>
+        </if>
+    </sql>
+
+    <select id="selectByConditions" resultType="java.util.LinkedHashMap">
+        SELECT ${selectColumns}
+        FROM ${table} AS ${alias}
+        <include refid="whereConditions"/>
+        <if test="orderByClause != null and orderByClause != ''"> ORDER BY ${orderByClause}</if>
+        <include refid="pageClause"/>
+    </select>
+
+    <select id="countByConditions" resultType="long">
+        SELECT COUNT(*) FROM ${table} AS ${alias}
+        <include refid="whereConditions"/>
+    </select>
+
+    <select id="selectOneById" resultType="java.util.LinkedHashMap">
+        SELECT ${selectColumns}
+        FROM ${table} AS ${alias}
+        WHERE ${alias}.${idColumn} = #{idValue}
+    </select>
+
+    <insert id="insertOne">
+        INSERT INTO ${table}
+        (<foreach collection="columns" item="col" separator=", ">${col}</foreach>)
+        VALUES (<foreach collection="values" item="val" separator=", ">#{val}</foreach>)
+    </insert>
+
+    <update id="updateOneById">
+        UPDATE ${table}
+        SET <foreach collection="setClauses" item="sc" separator=", ">${sc.column} = #{sc.value}</foreach>
+        WHERE ${idColumn} = #{idValue}
+    </update>
+
+    <delete id="deleteOneById">
+        DELETE FROM ${table} WHERE ${idColumn} = #{idValue}
+    </delete>
+
+    <insert id="upsertOne">
+        INSERT INTO ${table}
+        (<foreach collection="columns" item="col" separator=", ">${col}</foreach>)
+        VALUES (<foreach collection="values" item="val" separator=", ">#{val}</foreach>)
+        <include refid="upsertClause"/>
+    </insert>
+</mapper>
