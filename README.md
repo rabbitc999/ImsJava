@@ -16,12 +16,13 @@
 - 密码不由管理员查看或设置，管理员只能清空；用户凭邮箱验证码自行设置或重设密码。
 - 在线支付支持模拟模式和真实通道配置。模拟模式生成局域网二维码，手机扫码确认后自动跳回结果页，方便答辩演示。
 - 数据访问层提供三套通用映射文件，分别适配 PostgreSQL、MySQL 与 SQLite；包名默认 `com.rabbitc.ims`，可用脚本一键迁移。
+- 内置缓存与事件消息脚手架，可按需启用 Redis 与 RabbitMQ；未部署外部服务时自动回退到内存实现，运行支撑状态页可查看当前后端。
 
 ## 技术栈
 
 - 后端：JDK 22、Spring Boot 3.4.5（`spring-boot-starter-web`、`spring-tx`）、MyBatis Spring Boot Starter 3.0.4；Maven Wrapper 构建，打包为单个可执行 jar。
 - 数据访问：`src/main/resources/mapper/` 下提供 PostgreSQL、MySQL、SQLite 三套通用 Mapper XML，SQL 标识符来自 `ModelMeta` 白名单并按方言转义，业务值一律参数绑定；HikariCP 管理连接池，JDBC 驱动覆盖三种数据库。
-- 认证与基础设施：手写认证拦截器配合 PBKDF2-HMAC-SHA256 密码哈希与 HMAC-SHA256 令牌，Jackson 处理 JSON，SLF4J 记录日志，toml4j 读取配置；未使用 Spring Security、Spring Data JPA 或 Lombok。
+- 认证与基础设施：手写认证拦截器配合 PBKDF2-HMAC-SHA256 密码哈希与 HMAC-SHA256 令牌，Jackson 处理 JSON，SLF4J 记录日志，toml4j 读取配置；`com.rabbitc.ims.infra` 提供缓存与事件总线抽象，配套 Spring Boot Data Redis 与 Spring Boot AMQP 依赖；未使用 Spring Security、Spring Data JPA 或 Lombok。
 - 前端：原生 TypeScript + Vite，页面结构写在 `web/shared/templates/*.tmpl` 并由轻量模板引擎渲染；`web/vue-shell/` 仅作可选页面模板示例，不替换主界面。
 
 ## 快速开始
@@ -39,7 +40,7 @@ bash run.sh           # Windows PowerShell 用 .\run.ps1
 
 单实例只在 `http://127.0.0.1:8080` 提供一个入口，打开根页面选择登录身份后分别进入管理员 `/admin/`、教师 `/teacher/`、学生 `/student/`；`merge_mode` 固定为 `"all"`，设置其他值或 `IMS_MERGE_MODE` 都不改变运行方式。初始管理员账号 `admin`、密码 `123456`，首次部署后请尽快修改。
 
-示例数据导入是一次性操作，不会随服务启动自动执行。需要重置演示数据时显式运行 `seed.sh` 或 `seed.ps1`，脚本内写明预计耗时：首次运行含编译约 10～60 秒，纯数据导入通常 2～10 秒。
+演示种子文件位于 `seeds/dissertation_seed.sql`，已经匿名化处理，姓名、邮箱与联系电话均为示例值。示例数据导入是一次性操作，不会随服务启动自动执行。需要重置演示数据时显式运行 `seed.sh` 或 `seed.ps1`，脚本内写明预计耗时：首次运行含编译约 10～60 秒，纯数据导入通常 2～10 秒。
 
 ## 文档
 
@@ -61,7 +62,7 @@ npm --prefix web/student run typecheck
 npm --prefix web/vue-shell run typecheck
 ```
 
-服务端测试共 89 项，覆盖方言与通用映射、密码哈希、令牌与权限、模型元数据、通用增删改查、毕业论文、用户侧认证与归属隔离、问卷与试卷、支付与助手、配置加载、种子解析与 Web 中间件，使用本地临时数据库运行，不依赖外部数据库服务。前端类型检查与构建命令与 `imsRust` 一致。
+服务端测试共 93 项，覆盖方言与通用映射、密码哈希、令牌与权限、模型元数据、通用增删改查、毕业论文、用户侧认证与归属隔离、问卷与试卷、支付与助手、缓存与事件总线降级、配置加载、种子解析与 Web 中间件，使用本地临时数据库运行，不依赖外部数据库服务。前端类型检查与构建命令与 `imsRust` 一致。
 
 需要迁移包名时执行 `python scripts/rename_package.py com.rabbitc.ims com.xiaoming.hotel`，脚本会同步移动源码目录并替换包声明、导入与映射文件命名空间，不改动前端。
 
