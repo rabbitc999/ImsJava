@@ -20,10 +20,10 @@
 
 ## 技术栈
 
-- 后端：JDK 22、Spring Boot 3.4.5（`spring-boot-starter-web`、`spring-tx`）、MyBatis Spring Boot Starter 3.0.4；Maven Wrapper 构建，打包为单个可执行 jar。
-- 数据访问：`src/main/resources/mapper/` 下提供 PostgreSQL、MySQL、SQLite 三套通用 Mapper XML，SQL 标识符来自 `ModelMeta` 白名单并按方言转义，业务值一律参数绑定；HikariCP 管理连接池，JDBC 驱动覆盖三种数据库。
-- 认证与基础设施：手写认证拦截器配合 PBKDF2-HMAC-SHA256 密码哈希与 HMAC-SHA256 令牌，Jackson 处理 JSON，SLF4J 记录日志，toml4j 读取配置；`com.rabbitc.ims.infra` 提供缓存与事件总线抽象，配套 Spring Boot Data Redis 与 Spring Boot AMQP 依赖；未使用 Spring Security、Spring Data JPA 或 Lombok。
-- 前端：原生 TypeScript + Vite，页面结构写在 `web/shared/templates/*.tmpl` 并由轻量模板引擎渲染；`web/vue-shell/` 仅作可选页面模板示例，不替换主界面。
+- 后端，JDK 22、Spring Boot 3.4.5（`spring-boot-starter-web`、`spring-tx`）、MyBatis Spring Boot Starter 3.0.4；Maven Wrapper 构建，打包为单个可执行 jar。
+- 数据访问`src/main/resources/mapper/` 下提供 PostgreSQL、MySQL、SQLite 三套通用 Mapper XML，SQL 标识符来自 `ModelMeta` 白名单并按方言转义，业务值一律参数绑定；HikariCP 管理连接池，JDBC 驱动覆盖三种数据库。
+- 认证与基础设施，手写认证拦截器配合 PBKDF2-HMAC-SHA256 密码哈希与 HMAC-SHA256 令牌，Jackson 处理 JSON，SLF4J 记录日志，toml4j 读取配置；`com.rabbitc.ims.infra` 提供缓存与事件总线抽象，配套 Spring Boot Data Redis 与 Spring Boot AMQP 依赖；未使用 Spring Security、Spring Data JPA 或 Lombok。
+- 前端，原生 TypeScript + Vite，页面结构写在 `web/shared/templates/*.tmpl` 并由轻量模板引擎渲染；`web/vue-shell/` 仅作可选页面模板示例，不替换主界面。
 
 ## 快速开始
 
@@ -40,16 +40,16 @@ bash run.sh           # Windows PowerShell 用 .\run.ps1
 
 单实例只在 `http://127.0.0.1:8080` 提供一个入口，打开根页面选择登录身份后分别进入管理员 `/admin/`、教师 `/teacher/`、学生 `/student/`；`merge_mode` 固定为 `"all"`，设置其他值或 `IMS_MERGE_MODE` 都不改变运行方式。初始管理员账号 `admin`、密码 `123456`，首次部署后请尽快修改。
 
-演示种子文件位于 `seeds/dissertation_seed.sql`，已经匿名化处理，姓名、邮箱与联系电话均为示例值。示例数据导入是一次性操作，不会随服务启动自动执行。需要重置演示数据时显式运行 `seed.sh` 或 `seed.ps1`，脚本内写明预计耗时：首次运行含编译约 10～60 秒，纯数据导入通常 2～10 秒。
+演示种子文件位于 `seeds/dissertation_seed.sql`，已经匿名化处理，姓名、邮箱与联系电话均为示例值。示例数据导入是一次性操作，不会随服务启动自动执行。需要重置演示数据时显式运行 `seed.sh` 或 `seed.ps1`，脚本内写明预计耗时，首次运行含编译约 10～60 秒，纯数据导入通常 2～10 秒。
 
 ## 文档
 
-- [使用指南](doc/01-使用指南.md)：三端登录、首次设密、论文流程、问卷、试卷、支付与常见问题
-- [开发指南](doc/02-开发指南.md)：工程结构、模型驱动、接口约定、前端与扩展方式
-- [技术说明](doc/03-技术说明.md)：上下文组织、权限判定、计分规则、语句构建与容错等实现细节
-- [示例系统说明](doc/04-示例系统说明.md)：毕业论文示例的数据口径、状态规则与各端功能
-- [部署与配置](doc/05-部署与配置.md)：配置项、一键脚本、数据导入、日志与多语言
-- [接口清单](doc/06-接口清单.md)：管理端、教师端与学生端开放接口
+- [使用指南](doc/01-使用指南.md)，三端登录、首次设密、论文流程、问卷、试卷、支付与常见问题
+- [开发指南](doc/02-开发指南.md)，工程结构、模型驱动、接口约定、前端与扩展方式
+- [技术说明](doc/03-技术说明.md)，上下文组织、权限判定、计分规则、语句构建与容错等实现细节
+- [示例系统说明](doc/04-示例系统说明.md)，毕业论文示例的数据口径、状态规则与各端功能
+- [部署与配置](doc/05-部署与配置.md)，配置项、一键脚本、数据导入、日志与多语言
+- [接口清单](doc/06-接口清单.md)，管理端、教师端与学生端开放接口
 - [文档索引](doc/00-索引.md) · [协作规则](AGENTS.md)
 
 ## 测试
